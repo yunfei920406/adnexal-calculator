@@ -1,0 +1,1148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Adnexal Mass Malignancy Probability Calculator</title>
+  <meta name="description" content="Open-source static webpage. Logistic regression probability calculator for adnexal malignancy risk estimation — all computations run locally in your browser." />
+  <meta name="author" content="Clinical Research Tool" />
+  <meta name="theme-color" content="#0a0f1e" />
+
+  <!--
+    Design Direction: "Precision Clinical"
+    Inspired by premium medical journals, laboratory instruments, and modern
+    clinical decision-support tools. Dark, refined, with controlled use of
+    color to convey trust, accuracy, and professionalism.
+  -->
+
+  <style>
+    /* ── Design Tokens ─────────────────────────────────────────── */
+    :root {
+      /* Scale */
+      --scale: 1;
+
+      /* Surfaces */
+      --surface-0: #080d1a;
+      --surface-1: #0c1226;
+      --surface-2: #111832;
+      --surface-3: #161e3a;
+
+      /* Borders */
+      --border-1: rgba(255,255,255,.06);
+      --border-2: rgba(255,255,255,.10);
+      --border-3: rgba(255,255,255,.16);
+      --border-accent: rgba(56,189,248,.35);
+
+      /* Text */
+      --text-primary: rgba(255,255,255,.93);
+      --text-secondary: rgba(255,255,255,.72);
+      --text-tertiary: rgba(255,255,255,.52);
+      --text-disabled: rgba(255,255,255,.30);
+
+      /* Accent — medical-grade teal/cyan */
+      --accent-1: #38bdf8;
+      --accent-2: #2dd4bf;
+      --accent-3: #818cf8;
+      --accent-1-dim: rgba(56,189,248,.18);
+      --accent-2-dim: rgba(45,212,191,.14);
+      --accent-3-dim: rgba(129,140,248,.10);
+
+      /* Semantic */
+      --success: #4ade80;
+      --warning: #fbbf24;
+      --danger: #f87171;
+      --success-dim: rgba(74,222,128,.15);
+      --warning-dim: rgba(251,191,36,.15);
+      --danger-dim: rgba(248,113,113,.15);
+
+      /* Geometry */
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 22px;
+      --radius-xl: 28px;
+
+      /* Shadows */
+      --shadow-sm: 0 1px 2px rgba(0,0,0,.30);
+      --shadow-md: 0 8px 24px rgba(0,0,0,.35);
+      --shadow-lg: 0 16px 48px rgba(0,0,0,.45);
+      --shadow-glow: 0 0 0 1px rgba(56,189,248,.15), 0 8px 24px rgba(56,189,248,.10);
+
+      /* Typography */
+      --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Source Code Pro", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    }
+
+    /* ── Reset & Base ──────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      font-size: calc(16px * var(--scale));
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      background:
+        radial-gradient(ellipse 900px 600px at 20% 10%, rgba(56,189,248,.08), transparent 55%),
+        radial-gradient(ellipse 700px 500px at 75% 30%, rgba(45,212,191,.06), transparent 55%),
+        radial-gradient(ellipse 800px 600px at 50% 75%, rgba(129,140,248,.05), transparent 60%),
+        var(--surface-0);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    /* ── Layout ────────────────────────────────────────────────── */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 32px 24px 64px;
+    }
+
+    /* ── Header ────────────────────────────────────────────────── */
+    .header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 28px;
+    }
+
+    .header-left { flex: 1; min-width: 0; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-2);
+      background: var(--surface-2);
+      color: var(--text-secondary);
+      font-size: .80rem;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      margin-bottom: 16px;
+    }
+    .badge-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 6px rgba(74,222,128,.40);
+      flex-shrink: 0;
+    }
+
+    h1 {
+      font-size: clamp(1.7rem, 3vw, 2.5rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.12;
+      color: var(--text-primary);
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      color: var(--text-tertiary);
+      font-size: .98rem;
+      line-height: 1.55;
+      max-width: 720px;
+    }
+    .subtitle code {
+      font-family: var(--font-mono);
+      font-size: .88em;
+      background: var(--surface-2);
+      padding: 1px 6px;
+      border-radius: 4px;
+      color: var(--accent-1);
+    }
+
+    /* Font-size control */
+    .font-control {
+      flex-shrink: 0;
+      min-width: 260px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-2);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+    }
+    .font-control-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .font-control-label {
+      font-weight: 700;
+      font-size: .90rem;
+      color: var(--text-primary);
+    }
+    .font-control-value {
+      font-family: var(--font-mono);
+      font-size: .88rem;
+      color: var(--accent-1);
+      font-weight: 600;
+    }
+    .font-slider {
+      width: 100%;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent-1), var(--accent-2));
+      outline: none;
+      cursor: pointer;
+    }
+    .font-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid rgba(255,255,255,.30);
+      box-shadow: 0 4px 12px rgba(0,0,0,.40);
+      cursor: pointer;
+    }
+    .font-control-hint {
+      margin-top: 8px;
+      font-size: .80rem;
+      color: var(--text-tertiary);
+    }
+
+    /* ── Main Grid ─────────────────────────────────────────────── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    /* ── Cards ─────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface-1);
+      border: 1px solid var(--border-2);
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      box-shadow: var(--shadow-md);
+      transition: border-color .2s ease;
+    }
+    .card:hover { border-color: var(--border-3); }
+    .card-body { padding: 24px; }
+
+    .card-header {
+      margin-bottom: 20px;
+    }
+    .card-title {
+      font-size: 1.35rem;
+      font-weight: 750;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+    .card-desc {
+      color: var(--text-tertiary);
+      font-size: .90rem;
+      line-height: 1.5;
+    }
+
+    /* ── Form Fields ───────────────────────────────────────────── */
+    .field-group { margin-bottom: 16px; }
+    .field-label {
+      display: block;
+      font-size: .85rem;
+      font-weight: 650;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      letter-spacing: 0.01em;
+    }
+    .field-input {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: .95rem;
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      background: var(--surface-0);
+      border: 1px solid var(--border-2);
+      border-radius: var(--radius-md);
+      outline: none;
+      transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+      line-height: 1.3;
+    }
+    .field-input::placeholder { color: var(--text-disabled); }
+    .field-input:focus {
+      border-color: var(--accent-1);
+      box-shadow: 0 0 0 3px var(--accent-1-dim);
+      background: var(--surface-2);
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    /* ── Buttons ───────────────────────────────────────────────── */
+    .btn-row { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 11px 20px;
+      font-size: .90rem;
+      font-weight: 650;
+      font-family: var(--font-sans);
+      border-radius: var(--radius-md);
+      border: none;
+      cursor: pointer;
+      user-select: none;
+      transition: all .15s ease;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .btn:active { transform: translateY(1px); }
+
+    .btn-primary {
+      color: #060d1a;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      box-shadow: 0 8px 24px rgba(56,189,248,.20);
+      font-weight: 700;
+    }
+    .btn-primary:hover {
+      box-shadow: 0 12px 32px rgba(56,189,248,.30);
+      filter: brightness(1.06);
+    }
+    .btn-primary:focus-visible {
+      outline: 2px solid var(--accent-1);
+      outline-offset: 2px;
+    }
+
+    .btn-secondary {
+      color: var(--text-primary);
+      background: var(--surface-2);
+      border: 1px solid var(--border-2);
+      box-shadow: var(--shadow-sm);
+    }
+    .btn-secondary:hover {
+      background: var(--surface-3);
+      border-color: var(--border-3);
+    }
+    .btn-secondary:focus-visible {
+      outline: 2px solid var(--accent-1);
+      outline-offset: 2px;
+    }
+
+    /* ── Predictors Panel ──────────────────────────────────────── */
+    .predictors-panel {
+      margin-top: 18px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-1);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+    }
+    .predictors-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .predictors-icon {
+      width: 38px; height: 38px;
+      border-radius: var(--radius-sm);
+      background: var(--accent-1-dim);
+      border: 1px solid rgba(56,189,248,.20);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .predictors-icon svg {
+      width: 18px; height: 18px;
+      color: var(--accent-1);
+    }
+    .predictors-title {
+      font-weight: 700;
+      font-size: .92rem;
+      color: var(--text-primary);
+    }
+    .predictors-subtitle {
+      font-size: .80rem;
+      color: var(--text-tertiary);
+      margin-top: 1px;
+    }
+    .predictors-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 18px;
+      font-size: .84rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+    .predictors-grid b {
+      color: var(--text-primary);
+      font-weight: 650;
+    }
+
+    /* ── Output Area ───────────────────────────────────────────── */
+    .output-minis {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .mini-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border-1);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      min-height: 100px;
+    }
+    .mini-label {
+      font-size: .82rem;
+      color: var(--text-tertiary);
+      font-weight: 550;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .mini-value {
+      font-family: var(--font-mono);
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+    .mini-sub {
+      font-size: .78rem;
+      color: var(--text-tertiary);
+      margin-top: 4px;
+    }
+
+    /* Ring chart */
+    .ring-container {
+      width: 72px; height: 72px;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .ring-container svg {
+      width: 72px; height: 72px;
+      transform: rotate(-90deg);
+    }
+    .ring-track {
+      stroke: rgba(255,255,255,.08);
+      fill: none;
+    }
+    .ring-progress {
+      fill: none;
+      stroke-linecap: round;
+      transition: stroke-dashoffset .45s cubic-bezier(.4,0,.2,1);
+    }
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: .88rem;
+      font-weight: 750;
+      color: var(--text-primary);
+    }
+
+    /* Probability scale bar */
+    .scale-bar {
+      margin-top: 16px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-1);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+    }
+    .scale-bar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .scale-bar-title {
+      font-weight: 700;
+      font-size: .94rem;
+    }
+    .scale-bar-value {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--accent-1);
+    }
+    .scale-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.06);
+      overflow: hidden;
+    }
+    .scale-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent-1), var(--accent-2));
+      transition: width .40s cubic-bezier(.4,0,.2,1);
+    }
+    .scale-ticks {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      color: var(--text-tertiary);
+      font-size: .78rem;
+    }
+
+    /* Completeness */
+    .completeness {
+      margin-top: 16px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-1);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .completeness-label {
+      font-weight: 700;
+      font-size: .92rem;
+    }
+    .completeness-value {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .disclaimer {
+      margin-top: 14px;
+      color: var(--text-tertiary);
+      font-size: .82rem;
+      line-height: 1.5;
+      font-style: italic;
+    }
+
+    /* ── Bottom Panels ─────────────────────────────────────────── */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 24px;
+      margin-top: 28px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--surface-1);
+      border: 1px solid var(--border-2);
+      border-radius: var(--radius-xl);
+      padding: 24px;
+      box-shadow: var(--shadow-md);
+      transition: border-color .2s ease;
+    }
+    .panel:hover { border-color: var(--border-3); }
+    .panel-title {
+      font-size: 1.15rem;
+      font-weight: 750;
+      letter-spacing: -0.015em;
+      margin-bottom: 14px;
+      color: var(--text-primary);
+    }
+
+    .callout {
+      background: var(--surface-2);
+      border: 1px solid var(--border-1);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .callout-label {
+      font-size: .80rem;
+      font-weight: 650;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+    .callout-text {
+      color: var(--text-primary);
+      font-size: .94rem;
+      line-height: 1.55;
+    }
+
+    .text-block {
+      color: var(--text-secondary);
+      font-size: .94rem;
+      line-height: 1.6;
+      margin-top: 10px;
+    }
+    .bullet-list {
+      padding-left: 18px;
+      margin-top: 10px;
+      color: var(--text-secondary);
+      font-size: .92rem;
+      line-height: 1.6;
+    }
+    .bullet-list li { margin-bottom: 6px; }
+    .text-note {
+      margin-top: 12px;
+      color: var(--text-tertiary);
+      font-size: .84rem;
+      line-height: 1.5;
+    }
+
+    .ref-list {
+      padding-left: 20px;
+      color: var(--text-secondary);
+      font-size: .90rem;
+      line-height: 1.6;
+    }
+    .ref-list li { margin-bottom: 10px; }
+    .ref-link {
+      color: var(--accent-1);
+      text-decoration: none;
+      border-bottom: 1px dotted rgba(56,189,248,.40);
+      transition: color .15s ease, border-color .15s ease;
+      word-break: break-all;
+    }
+    .ref-link:hover {
+      color: var(--accent-2);
+      border-bottom-color: rgba(45,212,191,.60);
+    }
+
+    /* ── State: Incomplete ─────────────────────────────────────── */
+    .value-placeholder {
+      color: var(--text-disabled);
+    }
+
+    /* ── Animations ────────────────────────────────────────────── */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .card, .panel {
+      animation: fadeIn .50s ease both;
+    }
+    .card:nth-child(2), .panel:nth-child(2) { animation-delay: .06s; }
+    .panel:nth-child(3) { animation-delay: .12s; }
+
+    /* ── Focus visible ─────────────────────────────────────────── */
+    :focus-visible {
+      outline: 2px solid var(--accent-1);
+      outline-offset: 2px;
+    }
+
+    /* ── Selection ─────────────────────────────────────────────── */
+    ::selection {
+      background: rgba(56,189,248,.30);
+      color: #fff;
+    }
+
+    /* ── Print Styles ──────────────────────────────────────────── */
+    @media print {
+      body {
+        background: #fff;
+        color: #111;
+        font-size: 11pt;
+      }
+      .card, .panel, .mini-card, .scale-bar, .completeness, .predictors-panel, .callout {
+        background: #fff;
+        border: 1px solid #ccc;
+        box-shadow: none;
+        break-inside: avoid;
+      }
+      .card-title, .panel-title, h1 { color: #111; }
+      .btn-row, .font-control, .badge { display: none; }
+      .main-grid { grid-template-columns: 1fr; }
+      .bottom-grid { grid-template-columns: 1fr; }
+      .field-input {
+        background: #fff;
+        border: 1px solid #999;
+        color: #111;
+      }
+    }
+
+    /* ── Responsive ────────────────────────────────────────────── */
+    @media (max-width: 1040px) {
+      .header { flex-direction: column; }
+      .font-control { width: 100%; min-width: unset; }
+      .main-grid { grid-template-columns: 1fr; }
+      .bottom-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .container { padding: 16px 12px 40px; }
+      .card-body { padding: 18px; }
+      .field-row { grid-template-columns: 1fr; }
+      .output-minis { grid-template-columns: 1fr; }
+      .panel { padding: 18px; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+
+    <!-- ── Header ──────────────────────────────────────────────── -->
+    <header class="header">
+      <div class="header-left">
+        <div class="badge" aria-label="Status: open-source tool">
+          <span class="badge-dot" aria-hidden="true"></span>
+          Open-source static webpage &thinsp;·&thinsp; suitable for deployment as supplementary material
+        </div>
+        <h1>Adnexal Mass Malignancy Probability Calculator</h1>
+        <p class="subtitle">
+          This page implements a logistic regression model to estimate the probability
+          (<code>p</code>) of adnexal malignancy using an O-RADS score and selected serum
+          biomarkers. All computations are performed locally in your browser — no data is uploaded.
+        </p>
+      </div>
+
+      <div class="font-control" aria-label="Font size control">
+        <div class="font-control-header">
+          <span class="font-control-label">Font size</span>
+          <span id="fontPct" class="font-control-value">100%</span>
+        </div>
+        <input id="fontRange" class="font-slider" type="range" min="90" max="125" step="1" value="100"
+               aria-label="Adjust font size percentage" />
+        <p class="font-control-hint">Adjust for readability &thinsp;·&thinsp; stored locally in this browser</p>
+      </div>
+    </header>
+
+    <!-- ── Main Grid: Inputs + Outputs ─────────────────────────── -->
+    <div class="main-grid">
+
+      <!-- Inputs Card -->
+      <section class="card" aria-labelledby="inputs-heading">
+        <div class="card-body">
+          <div class="card-header">
+            <h2 class="card-title" id="inputs-heading">Inputs</h2>
+            <p class="card-desc">
+              Enter values using the specified units. Results are computed only when all required inputs are provided.
+            </p>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="orads">O-RADS score</label>
+            <input id="orads" class="field-input" inputmode="decimal" placeholder="e.g., 4"
+                   aria-describedby="orads-desc" />
+          </div>
+
+          <div class="field-row">
+            <div class="field-group">
+              <label class="field-label" for="cea">CEA (ng/mL)</label>
+              <input id="cea" class="field-input" inputmode="decimal" placeholder="e.g., 30" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="he4">HE4 (pmol/L)</label>
+              <input id="he4" class="field-input" inputmode="decimal" placeholder="e.g., 100" />
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-group">
+              <label class="field-label" for="ca125">CA125 (U/mL)</label>
+              <input id="ca125" class="field-input" inputmode="decimal" placeholder="e.g., 0" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="maxd">Size (mm)</label>
+              <input id="maxd" class="field-input" inputmode="decimal" placeholder="e.g., 0" />
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button id="copyBtn" class="btn btn-primary" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1M8 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M8 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m0 0h2a2 2 0 0 1 2 2v3m2 4H10m0 0 3-3m-3 3 3 3"
+                      stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Copy shareable link
+            </button>
+            <button id="resetBtn" class="btn btn-secondary" type="button">Reset</button>
+          </div>
+
+          <!-- Predictors reference -->
+          <div class="predictors-panel" aria-label="Model predictors reference">
+            <div class="predictors-header">
+              <div class="predictors-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+                  <rect x="9" y="3" width="6" height="4" rx="1" />
+                  <path d="M9 14h2M9 10h4" />
+                </svg>
+              </div>
+              <div>
+                <div class="predictors-title">Predictors used in this model</div>
+                <div class="predictors-subtitle">Full names and units</div>
+              </div>
+            </div>
+            <div class="predictors-grid">
+              <div><b>O-RADS</b>: Ovarian-Adnexal Reporting and Data System (score)</div>
+              <div><b>CEA</b>: Carcinoembryonic Antigen (ng/mL)</div>
+              <div><b>CA125</b>: Cancer Antigen 125 (U/mL)</div>
+              <div><b>HE4</b>: Human Epididymis Protein 4 (pmol/L)</div>
+              <div><b>Size</b>: lesion size (mm)</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Outputs Card -->
+      <section class="card" aria-labelledby="outputs-heading">
+        <div class="card-body">
+          <div class="card-header">
+            <h2 class="card-title" id="outputs-heading">Outputs</h2>
+            <p class="card-desc">Model-derived probability and summary indicators.</p>
+          </div>
+
+          <div class="output-minis">
+            <!-- Linear predictor -->
+            <div class="mini-card">
+              <div>
+                <div class="mini-label">Linear predictor</div>
+                <div id="lp" class="mini-value value-placeholder">—</div>
+                <div class="mini-sub">logit(p)</div>
+              </div>
+            </div>
+
+            <!-- Estimated probability with ring -->
+            <div class="mini-card">
+              <div>
+                <div class="mini-label">Estimated probability</div>
+                <div id="prob" class="mini-value value-placeholder">—</div>
+              </div>
+              <div class="ring-container" aria-hidden="true">
+                <svg viewBox="0 0 80 80">
+                  <defs>
+                    <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="var(--accent-1)"/>
+                      <stop offset="100%" stop-color="var(--accent-2)"/>
+                    </linearGradient>
+                  </defs>
+                  <circle class="ring-track" cx="40" cy="40" r="31" stroke-width="6"/>
+                  <circle id="ringProg" class="ring-progress" cx="40" cy="40" r="31"
+                          stroke="url(#ringGrad)" stroke-width="6"
+                          stroke-dasharray="194.779" stroke-dashoffset="194.779"/>
+                </svg>
+                <div id="ringText" class="ring-center">—</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Probability scale bar -->
+          <div class="scale-bar">
+            <div class="scale-bar-header">
+              <span class="scale-bar-title">Probability scale</span>
+              <span id="probPct" class="scale-bar-value value-placeholder">—</span>
+            </div>
+            <div class="scale-track">
+              <div id="bar" class="scale-fill" role="progressbar"
+                   aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+            </div>
+            <div class="scale-ticks">
+              <span>0%</span><span>50%</span><span>100%</span>
+            </div>
+          </div>
+
+          <!-- Input completeness -->
+          <div class="completeness">
+            <span class="completeness-label">Input completeness</span>
+            <span id="completeVal" class="completeness-value">0/5 provided</span>
+          </div>
+
+          <p class="disclaimer" role="note">
+            Intended for research/educational use only; not a substitute for clinician judgment
+            or institutional guidelines.
+          </p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ── Bottom Panels ───────────────────────────────────────── -->
+    <div class="bottom-grid">
+      <!-- Interpretation -->
+      <section class="panel" aria-labelledby="interp-heading">
+        <h2 class="panel-title" id="interp-heading">Interpretation</h2>
+
+        <div class="callout">
+          <div class="callout-label">Model output</div>
+          <p id="modelOutput" class="callout-text">
+            Provide all inputs to compute the estimated probability.
+          </p>
+        </div>
+
+        <div class="callout">
+          <div class="callout-label">Real-time summary</div>
+          <p id="rtSummary" class="callout-text">—</p>
+        </div>
+
+        <ul class="bullet-list">
+          <li><code style="font-family:var(--font-mono);font-size:.88em;background:var(--surface-3);padding:1px 6px;border-radius:4px;">p</code> represents the model-estimated probability of malignancy given the entered predictors; higher values indicate higher estimated risk.</li>
+          <li>A qualitative label is provided using a fixed internal threshold (not displayed), solely to aid interpretation.</li>
+          <li>O-RADS MRI is a standardized system for describing adnexal lesions and assigning malignancy risk categories; intermediate-risk groups may remain heterogeneous.</li>
+        </ul>
+      </section>
+
+      <!-- Clinical considerations -->
+      <section class="panel" aria-labelledby="clinical-heading">
+        <h2 class="panel-title" id="clinical-heading">Clinical considerations</h2>
+        <p class="text-block">
+          The following are non-binding suggestions and should be interpreted in the context
+          of local pathways and clinician judgment.
+        </p>
+
+        <div class="callout" style="margin-top:14px;">
+          <div class="callout-label">Suggestions</div>
+          <ul class="bullet-list" style="margin-top:6px;">
+            <li>Interpret in conjunction with imaging features (including O-RADS descriptors), menopausal status, symptoms, and institutional pathways.</li>
+            <li>Consider multidisciplinary review and/or referral to a gynecologic oncology team, consistent with local guidelines.</li>
+            <li>Consider confirmatory work-up and management planning in a specialized center when clinically indicated.</li>
+          </ul>
+          <p class="text-note">
+            This page is intended for research/educational use and should not be used as the sole basis for clinical decision-making.
+          </p>
+        </div>
+      </section>
+
+      <!-- References -->
+      <section class="panel" aria-labelledby="refs-heading">
+        <h2 class="panel-title" id="refs-heading">References (selected)</h2>
+        <ol class="ref-list">
+          <li>
+            Thomassin-Naggara I, et al.
+            <i>Ovarian-Adnexal Reporting Data System MRI Score for Risk Stratification of Sonographically Indeterminate Adnexal Masses.</i>
+            JAMA Netw Open. 2020;3(1):e1919896.
+            <a class="ref-link" href="https://doi.org/10.1001/jamanetworkopen.2019.19896"
+               target="_blank" rel="noopener noreferrer">doi:10.1001/jamanetworkopen.2019.19896</a>
+          </li>
+          <li>
+            American College of Radiology. <i>O-RADS&trade; (US and MRI) reporting and data systems.</i>
+          </li>
+          <li>
+            Rockall A, Thomassin-Naggara I. <i>O-RADS MRI risk stratification system: pearls and pitfalls.</i>
+            Insights Imaging. 2024.
+          </li>
+        </ol>
+      </section>
+    </div>
+
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <!--  JavaScript — PRESERVED EXACTLY from original                 -->
+  <!-- ═══════════════════════════════════════════════════════════════ -->
+  <script>
+    // ---------- utils ----------
+    const $ = (id) => document.getElementById(id);
+    const FONT_KEY = "amcalc_font_pct_v3";
+    const PARAMS = ["orads","cea","ca125","he4","maxd"];
+
+    function toNum(v){
+      if (v === null || v === undefined) return null;
+      const s = String(v).trim().replace(/,/g,"");
+      if (!s) return null;
+      const n = Number(s);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function sigmoid(x){
+      if (x >= 0){ const z = Math.exp(-x); return 1/(1+z); }
+      const z = Math.exp(x); return z/(1+z);
+    }
+
+    function clamp01(x){ return Math.max(0, Math.min(1, x)); }
+
+    function formatFixed(n, d=6){
+      return Number.isFinite(n) ? n.toFixed(d) : "—";
+    }
+
+    function formatPct(p){
+      if (!Number.isFinite(p)) return "—";
+      return (p*100).toFixed(2) + "%";
+    }
+
+    // ---------- model ----------
+    function compute(orads, cea, ca125, he4, maxd){
+      const lp = -6.14207
+        + 1.18241 * orads
+        + 0.111881 * cea
+        + 0.00297854 * ca125
+        + 0.00471025 * he4
+        + 0.0058813 * maxd;
+
+      const p = sigmoid(lp);
+      return { lp, p };
+    }
+
+    function getParsed(){
+      return {
+        orads: toNum($("orads").value),
+        cea: toNum($("cea").value),
+        ca125: toNum($("ca125").value),
+        he4: toNum($("he4").value),
+        maxd: toNum($("maxd").value),
+      };
+    }
+
+    function completeness(o){
+      const keys = ["orads","cea","ca125","he4","maxd"];
+      const ok = keys.filter(k => Number.isFinite(o[k])).length;
+      return { ok, total: keys.length };
+    }
+
+    // thresholds (edit if needed)
+    function riskLabel(p){
+      if (!Number.isFinite(p)) return "—";
+      if (p < 0.10) return "Lower estimated risk";
+      if (p < 0.30) return "Intermediate estimated risk";
+      return "Higher estimated risk";
+    }
+
+    // ---------- shareable link ----------
+    function setQueryFromInputs(){
+      const url = new URL(window.location.href);
+      const raw = {
+        orads: $("orads").value,
+        cea: $("cea").value,
+        ca125: $("ca125").value,
+        he4: $("he4").value,
+        maxd: $("maxd").value,
+      };
+      PARAMS.forEach(k=>{
+        const v = (raw[k] ?? "").toString().trim();
+        if (v !== "") url.searchParams.set(k, v);
+        else url.searchParams.delete(k);
+      });
+      history.replaceState({}, "", url);
+      return url.toString();
+    }
+
+    function applyQueryToInputs(){
+      const url = new URL(window.location.href);
+      const sp = url.searchParams;
+      PARAMS.forEach(k=>{
+        if (sp.has(k)) $(k).value = sp.get(k);
+      });
+    }
+
+    // ---------- ring ----------
+    const CIRC = 2 * Math.PI * 31;
+    function setRing(p){
+      const prog = $("ringProg");
+      const txt  = $("ringText");
+      if (!Number.isFinite(p)){
+        prog.style.strokeDashoffset = String(CIRC);
+        txt.textContent = "—";
+        return;
+      }
+      const w = clamp01(p);
+      const offset = CIRC * (1 - w);
+      prog.style.strokeDasharray = String(CIRC);
+      prog.style.strokeDashoffset = String(offset);
+      txt.textContent = (w*100).toFixed(0) + "%";
+    }
+
+    // ---------- interpretation blocks ----------
+    function setInterpretationComplete(p, orads){
+      const pct = formatPct(p);
+      const label = riskLabel(p);
+
+      $("modelOutput").textContent =
+        `The estimated probability of malignancy for this case is ${pct} (${label}), given O-RADS score ${orads} and the entered biomarkers.`;
+
+      $("rtSummary").textContent =
+        `The estimated risk for this case is ${pct} (${label}). This estimate suggests a ${label.toLowerCase().includes("higher") ? "higher" : label.toLowerCase().includes("lower") ? "lower" : "moderate"} probability of malignancy under the model; confirmatory evaluation and specialist pathways may be considered, consistent with local practice.`;
+    }
+
+    function setInterpretationIncomplete(){
+      $("modelOutput").textContent = "Provide all inputs to compute the estimated probability.";
+      $("rtSummary").textContent = "—";
+    }
+
+    // ---------- render ----------
+    function render(){
+      const vals = getParsed();
+      const c = completeness(vals);
+      $("completeVal").textContent = `${c.ok}/${c.total} provided`;
+
+      // keep URL synced
+      setQueryFromInputs();
+
+      if (c.ok !== c.total){
+        $("lp").textContent = "—";
+        $("prob").textContent = "—";
+        $("probPct").textContent = "—";
+        $("bar").style.width = "0%";
+        setRing(NaN);
+        setInterpretationIncomplete();
+        return;
+      }
+
+      const { lp, p } = compute(vals.orads, vals.cea, vals.ca125, vals.he4, vals.maxd);
+
+      $("lp").textContent = formatFixed(lp, 6);
+      $("prob").textContent = formatPct(p);
+      $("probPct").textContent = formatPct(p);
+
+      const w = clamp01(p) * 100;
+      $("bar").style.width = w.toFixed(2) + "%";
+      setRing(p);
+
+      setInterpretationComplete(p, vals.orads);
+    }
+
+    // ---------- font size ----------
+    function applyFont(pct){
+      document.documentElement.style.setProperty("--scale", String(pct/100));
+      $("fontPct").textContent = `${pct}%`;
+      $("fontRange").value = String(pct);
+      localStorage.setItem(FONT_KEY, String(pct));
+    }
+    function initFont(){
+      const saved = toNum(localStorage.getItem(FONT_KEY));
+      const pct = (saved && saved>=70 && saved<=160) ? saved : 100;
+      applyFont(pct);
+    }
+
+    // ---------- actions ----------
+    function bind(){
+      ["orads","cea","ca125","he4","maxd"].forEach(id=>{
+        $(id).addEventListener("input", render);
+        $(id).addEventListener("change", render);
+      });
+
+      $("fontRange").addEventListener("input", (e)=> applyFont(Number(e.target.value)));
+
+      $("resetBtn").addEventListener("click", ()=>{
+        ["orads","cea","ca125","he4","maxd"].forEach(id => $(id).value = "");
+        const url = new URL(window.location.href);
+        PARAMS.forEach(k => url.searchParams.delete(k));
+        history.replaceState({}, "", url);
+        render();
+      });
+
+      $("copyBtn").addEventListener("click", async ()=>{
+        const link = setQueryFromInputs();
+        try{
+          await navigator.clipboard.writeText(link);
+          const btn = $("copyBtn");
+          const old = btn.textContent;
+          btn.textContent = "Copied";
+          setTimeout(()=> btn.textContent = old, 900);
+        }catch{
+          window.prompt("Copy link:", link);
+        }
+      });
+    }
+
+    (function(){
+      initFont();
+      applyQueryToInputs();
+      bind();
+      render();
+    })();
+  </script>
+</body>
+</html>
